@@ -1,9 +1,6 @@
-# prompt-cache-cost-simulator
+# Simulating prompt cache costs
 
-A from-scratch simulation of how prompt (KV) caching actually works and
-why it matters economically for LLM agents: what gets cached, what
-doesn't, how the discount is priced, how the cache silently breaks, and
-what that's worth in dollars over a long agent session.
+Estimate how much prompt caching saves over an agent session. The simulator tracks which prefixes can be reused, when cache entries expire and how reads and writes affect the bill.
 
 ## Why this exists
 
@@ -45,17 +42,7 @@ any specific real session's bill.
 
 ## How the pieces fit together
 
-```mermaid
-flowchart TD
-    T[AgentTurn: StaticPrefix + DynamicSuffix] --> H[hasher.hash_prefix]
-    H --> L{cache_store.lookup}
-    L -->|hit| TTL[touch_ttl: reset expiry]
-    L -->|miss| W[cache_store.write]
-    TTL --> P
-    W --> P[pricing.price_turn]
-    P --> M[metrics.accumulate]
-    M --> TOTALS[UsageTotals: cost, cache_efficiency, savings_pct]
-```
+![Simulating prompt cache costs · Architecture and data flow](docs/architecture.svg)
 
 `promptcache/simulator.py` wires this loop together for the simple case
 (one fixed prefix reused all session). `examples/thirty_minute_session.py`
@@ -66,15 +53,15 @@ runs a variant of the same loop where the prefix itself grows every turn
 
 | Path                                    | Responsibility                                                                    |
 |-------------------------------------------|-------------------------------------------------------------------------------------|
-| `promptcache/message.py`                  | `StaticPrefix` / `DynamicSuffix` / `AgentTurn` data model + token estimation        |
-| `promptcache/hasher.py`                   | Hashes a prefix into a cache key; `stable_json` vs `unstable_json` reproduce a real serialization bug |
-| `promptcache/cache_store.py`              | In-memory `KVCacheStore` - hash-keyed lookup/write with TTL                          |
-| `promptcache/pricing.py`                  | `PricingModel` + `price_turn` / `price_turn_no_cache` cost functions                 |
-| `promptcache/metrics.py`                  | `UsageTotals` - cache efficiency and savings-percent formulas                        |
-| `promptcache/simulator.py`                | `run_session()` - runs a list of `AgentTurn`s through the store + pricing model       |
-| `examples/thirty_minute_session.py`       | Worked example: a growing 50-turn session, printed cost breakdown + totals           |
-| `examples/cache_invalidation_demo.py`     | The three cache-breaking failure modes as before/after hash comparisons              |
-| `tests/test_simulator.py`                 | Hit/miss, hashing, and efficiency-formula tests                                      |
+| [`promptcache/message.py`](promptcache/message.py)                  | `StaticPrefix` / `DynamicSuffix` / `AgentTurn` data model + token estimation        |
+| [`promptcache/hasher.py`](promptcache/hasher.py)                   | Hashes a prefix into a cache key; `stable_json` vs `unstable_json` reproduce a real serialization bug |
+| [`promptcache/cache_store.py`](promptcache/cache_store.py)              | In-memory `KVCacheStore` - hash-keyed lookup/write with TTL                          |
+| [`promptcache/pricing.py`](promptcache/pricing.py)                  | `PricingModel` + `price_turn` / `price_turn_no_cache` cost functions                 |
+| [`promptcache/metrics.py`](promptcache/metrics.py)                  | `UsageTotals` - cache efficiency and savings-percent formulas                        |
+| [`promptcache/simulator.py`](promptcache/simulator.py)                | `run_session()` - runs a list of `AgentTurn`s through the store + pricing model       |
+| [`examples/thirty_minute_session.py`](examples/thirty_minute_session.py)       | Worked example: a growing 50-turn session, printed cost breakdown + totals           |
+| [`examples/cache_invalidation_demo.py`](examples/cache_invalidation_demo.py)     | The three cache-breaking failure modes as before/after hash comparisons              |
+| [`tests/test_simulator.py`](tests/test_simulator.py)                 | Hit/miss, hashing, and efficiency-formula tests                                      |
 
 ## Running it
 
