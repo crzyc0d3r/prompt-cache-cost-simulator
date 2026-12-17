@@ -24,7 +24,7 @@ Inference infrastructure stores the computed state (the Key/Value
 tensors from the attention mechanism) for the static prefix, indexed by
 a hash of its exact token sequence. The next request with that same
 prefix skips recomputing it entirely and reads the stored state instead,
-dropping the compute cost for those tokens from O(n²) to O(n). This
+dropping the compute cost for those tokens from $`O(n^2)`$ to $`O(n)`$ for a prefix of length $`n`$. This
 project simulates that mechanism directly: hashing, a cache store with
 TTL, a pricing model with the real cached-read / cache-write / extended-
 TTL multipliers, and a worked long-session example with a dollar total.
